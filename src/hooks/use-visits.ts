@@ -5,7 +5,7 @@ import { createClientInstance } from "@/lib/supabase";
 import { useToast } from "@/hooks/use-toast";
 import type { VisitStatus } from "@/types/database";
 
-interface Visit {
+export interface Visit {
   id: string;
   booking_id: string;
   kraamzorger_id: string;
@@ -23,6 +23,13 @@ interface Visit {
   dispute_reason: string | null;
   created_at: string;
   updated_at: string;
+  // New fields for arrival/departure confirmation flow
+  arrival_time: string | null;
+  arrival_confirmed_at: string | null;
+  departure_time: string | null;
+  departure_confirmed_at: string | null;
+  actual_duration_minutes: number | null;
+  parent_notes: string | null;
   baby_name?: string;
   parent_name?: string;
 }
@@ -30,8 +37,10 @@ interface Visit {
 interface UseVisitsReturn {
   visits: Visit[];
   loading: boolean;
-  startVisit: (bookingId: string, babyId: string) => Promise<Visit>;
-  endVisit: (visitId: string, durationMinutes: number, notes?: string) => Promise<void>;
+  recordArrival: (visitId: string, arrivalTime: string) => Promise<void>;
+  recordDeparture: (visitId: string, departureTime: string) => Promise<void>;
+  confirmArrival: (visitId: string) => Promise<void>;
+  confirmDeparture: (visitId: string) => Promise<void>;
   submitForApproval: (visitId: string) => Promise<void>;
   approveVisit: (visitId: string, signature?: string) => Promise<void>;
   disputeVisit: (visitId: string, reason: string) => Promise<void>;
@@ -103,38 +112,30 @@ export function useVisits(userId?: string, role?: "parent" | "kraamzorger"): Use
     fetchVisits();
   }, [fetchVisits]);
 
-  const startVisit = async (bookingId: string, babyId: string): Promise<Visit> => {
+  const recordArrival = async (visitId: string, arrivalTime: string) => {
     try {
       const client = createClientInstance() as any;
-      const { data: { user } } = await client.auth.getUser();
 
-      if (!user) throw new Error("Not authenticated");
-
-      const { data: visit, error } = await client
+      const { error } = await client
         .from("kraamzorger_visits")
-        .insert({
-          booking_id: bookingId,
-          kraamzorger_id: user.id,
-          baby_id: babyId,
-          visit_date: new Date().toISOString().split("T")[0],
-          start_time: new Date().toISOString(),
-          status: "in_progress",
+        .update({
+          arrival_time: arrivalTime,
+          status: "arrived",
         })
-        .select()
-        .single();
+        .eq("id", visitId);
 
       if (error) throw error;
 
       toast({
-        title: "Visit started",
-        description: "Timer is now running. Don't forget to end the visit when done.",
+        title: "Arrival recorded",
+        description: `Arrival time set to ${new Date(arrivalTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. Waiting for parent confirmation.`,
         variant: "success",
       });
 
-      return visit as Visit;
+      await fetchVisits();
     } catch (error) {
       toast({
-        title: "Failed to start visit",
+        title: "Failed to record arrival",
         description: error instanceof Error ? error.message : "Please try again",
         variant: "destructive",
       });
@@ -142,32 +143,106 @@ export function useVisits(userId?: string, role?: "parent" | "kraamzorger"): Use
     }
   };
 
-  const endVisit = async (visitId: string, durationMinutes: number, notes?: string) => {
+  const recordDeparture = async (visitId: string, departureTime: string) => {
     try {
       const client = createClientInstance() as any;
+      const visit = visits.find((v) => v.id === visitId);
+
+      if (!visit?.arrival_time) {
+        throw new Error("Arrival time not recorded");
+      }
+
+      // Calculate actual duration
+      const arrival = new Date(visit.arrival_time);
+      const departure = new Date(departureTime);
+      const actualDurationMinutes = Math.floor((departure.getTime() - arrival.getTime()) / (1000 * 60));
 
       const { error } = await client
         .from("kraamzorger_visits")
         .update({
-          end_time: new Date().toISOString(),
-          duration_minutes: durationMinutes,
-          notes: notes || null,
-          status: "completed",
+          departure_time: departureTime,
+          actual_duration_minutes: actualDurationMinutes,
+          status: "departure_recorded",
         })
         .eq("id", visitId);
 
       if (error) throw error;
 
       toast({
-        title: "Visit ended",
-        description: `Visit duration: ${Math.floor(durationMinutes / 60)}h ${durationMinutes % 60}m`,
+        title: "Departure recorded",
+        description: `Visit duration: ${Math.floor(actualDurationMinutes / 60)}h ${actualDurationMinutes % 60}m. Waiting for parent confirmation.`,
         variant: "success",
       });
 
       await fetchVisits();
     } catch (error) {
       toast({
-        title: "Failed to end visit",
+        title: "Failed to record departure",
+        description: error instanceof Error ? error.message : "Please try again",
+        variant: "destructive",
+      });
+      throw error;
+    }
+  };
+
+  const confirmArrival = async (visitId: string) => {
+    try {
+      const client = createClientInstance() as any;
+
+      const { error } = await client
+        .from("kraamzorger_visits")
+        .update({
+          arrival_confirmed_at: new Date().toISOString(),
+          status: "arrival_confirmed",
+        })
+        .eq("id", visitId);
+
+      if (error) throw error;
+
+      toast({
+        title: "Arrival confirmed",
+        description: "You have confirmed the kraamzorger's arrival time.",
+        variant: "success",
+      });
+
+      await fetchVisits();
+    } catch (error) {
+      toast({
+        title: "Failed to confirm arrival",
+        description: error instanceof Error ? error.message : "Please try again",
+        variant: "destructive",
+      });
+      throw error;
+    }
+  };
+
+  const confirmDeparture = async (visitId: string) => {
+    try {
+      const client = createClientInstance() as any;
+      const visit = visits.find((v) => v.id === visitId);
+
+      if (!visit) throw new Error("Visit not found");
+
+      const { error } = await client
+        .from("kraamzorger_visits")
+        .update({
+          departure_confirmed_at: new Date().toISOString(),
+          status: "pending_approval",
+        })
+        .eq("id", visitId);
+
+      if (error) throw error;
+
+      toast({
+        title: "Departure confirmed",
+        description: `Visit duration: ${Math.floor((visit.actual_duration_minutes || 0) / 60)}h ${visit.actual_duration_minutes || 0}m. Submitted for final approval.`,
+        variant: "success",
+      });
+
+      await fetchVisits();
+    } catch (error) {
+      toast({
+        title: "Failed to confirm departure",
         description: error instanceof Error ? error.message : "Please try again",
         variant: "destructive",
       });
@@ -193,25 +268,6 @@ export function useVisits(userId?: string, role?: "parent" | "kraamzorger"): Use
         description: "The parent will be notified to review and approve this visit.",
         variant: "success",
       });
-
-      // Notify parent
-      const visit = visits.find((v) => v.id === visitId);
-      if (visit && visit.booking_id) {
-        const { data: booking } = await client
-          .from("kraamzorger_bookings")
-          .select("parent_id")
-          .eq("id", visit.booking_id)
-          .single();
-
-        if (booking) {
-          await client.from("notifications").insert({
-            user_id: booking.parent_id,
-            title: "Visit Ready for Approval",
-            message: `A visit needs your approval.`,
-            type: "appointment_reminder",
-          });
-        }
-      }
 
       await fetchVisits();
     } catch (error) {
@@ -290,8 +346,10 @@ export function useVisits(userId?: string, role?: "parent" | "kraamzorger"): Use
   return {
     visits,
     loading,
-    startVisit,
-    endVisit,
+    recordArrival,
+    recordDeparture,
+    confirmArrival,
+    confirmDeparture,
     submitForApproval,
     approveVisit,
     disputeVisit,

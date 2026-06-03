@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Baby, Mail, Lock, Globe } from "lucide-react";
@@ -13,7 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 
 export default function SignInPage() {
   const router = useRouter();
-  const { signIn, signInWithGoogle, sendMagicLink } = useAuth();
+  const { signIn, signInWithGoogle, sendMagicLink, profile } = useAuth();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [magicLinkSent, setMagicLinkSent] = useState(false);
@@ -21,6 +21,17 @@ export default function SignInPage() {
     email: "",
     password: "",
   });
+
+  // Redirect based on role after sign in
+  useEffect(() => {
+    if (profile) {
+      if (profile.role === "kraamzorger") {
+        router.push("/kraamzorger/dashboard");
+      } else {
+        router.push("/dashboard");
+      }
+    }
+  }, [profile, router]);
 
   const handlePasswordSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -32,7 +43,7 @@ export default function SignInPage() {
         description: "You've been signed in successfully.",
         variant: "success",
       });
-      window.location.href = "/dashboard";
+      // Redirect handled by useEffect watching profile
     } catch (error) {
       toast({
         title: "Sign in failed",

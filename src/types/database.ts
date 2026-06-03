@@ -10,7 +10,7 @@ export type UserRole = 'parent' | 'kraamzorger' | 'family';
 export type CaregiverPermission = 'view_only' | 'view_and_edit';
 export type KraamzorgerVerificationStatus = 'pending' | 'verified' | 'suspended';
 export type BookingStatus = 'pending' | 'accepted' | 'rejected' | 'cancelled' | 'completed';
-export type VisitStatus = 'in_progress' | 'completed' | 'pending_approval' | 'approved' | 'disputed';
+export type VisitStatus = 'scheduled' | 'arrived' | 'arrival_confirmed' | 'departed' | 'departure_recorded' | 'pending_approval' | 'approved' | 'disputed' | 'cancelled';
 export type ObservationType = 'feeding' | 'sleep' | 'wellness' | 'health_concern' | 'recommendation' | 'development' | 'parent_support';
 export type ObservationSeverity = 'normal' | 'watch' | 'concern' | 'urgent';
 export type WorkSummaryStatus = 'pending' | 'approved' | 'paid';
@@ -211,6 +211,12 @@ export interface Database {
           dispute_reason: string | null;
           created_at: string;
           updated_at: string;
+          arrival_time: string | null;
+          arrival_confirmed_at: string | null;
+          departure_time: string | null;
+          departure_confirmed_at: string | null;
+          actual_duration_minutes: number | null;
+          parent_notes: string | null;
         };
         Insert: {
           id?: string;
@@ -230,6 +236,12 @@ export interface Database {
           dispute_reason?: string | null;
           created_at?: string;
           updated_at?: string;
+          arrival_time?: string | null;
+          arrival_confirmed_at?: string | null;
+          departure_time?: string | null;
+          departure_confirmed_at?: string | null;
+          actual_duration_minutes?: number | null;
+          parent_notes?: string | null;
         };
         Update: {
           id?: string;
@@ -249,6 +261,12 @@ export interface Database {
           dispute_reason?: string | null;
           created_at?: string;
           updated_at?: string;
+          arrival_time?: string | null;
+          arrival_confirmed_at?: string | null;
+          departure_time?: string | null;
+          departure_confirmed_at?: string | null;
+          actual_duration_minutes?: number | null;
+          parent_notes?: string | null;
         };
       };
       care_observations: {

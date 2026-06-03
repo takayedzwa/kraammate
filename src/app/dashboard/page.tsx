@@ -32,6 +32,12 @@ export default function DashboardPage() {
   }, [user, authLoading, router]);
 
   useEffect(() => {
+    if (!authLoading && profile?.role === "kraamzorger") {
+      router.push("/kraamzorger/dashboard");
+    }
+  }, [profile, authLoading, router]);
+
+  useEffect(() => {
     if (babies.length > 0 && !selectedBaby) {
       setSelectedBaby(babies[0].id);
     }
@@ -237,6 +243,24 @@ export default function DashboardPage() {
                   </CardContent>
                 </Card>
               </Link>
+
+              <Link href="/marketplace" className="block">
+                <Card className="card-hover cursor-pointer border-2 border-baby-200">
+                  <CardContent className="pt-4">
+                    <div className="flex items-center gap-3">
+                      <div className="h-12 w-12 rounded-xl bg-pink-100 flex items-center justify-center">
+                        <svg className="h-6 w-6 text-pink-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                      </div>
+                      <div>
+                        <p className="font-semibold text-baby-900">Find Care</p>
+                        <p className="text-xs text-baby-600">Browse kraamzorgers</p>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </Link>
             </div>
 
             {/* Baby Info Card */}
@@ -330,6 +354,18 @@ export default function DashboardPage() {
               <Baby className="h-6 w-6" />
               <span className="text-xs mt-1">Home</span>
             </Link>
+            <Link href="/marketplace" className="flex flex-col items-center p-2 text-baby-600">
+              <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+              <span className="text-xs mt-1">Search</span>
+            </Link>
+            <Link href="/bookings" className="flex flex-col items-center p-2 text-baby-600">
+              <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+              <span className="text-xs mt-1">Bookings</span>
+            </Link>
             <Link
               href={selectedBaby ? `/tracking?babyId=${selectedBaby}` : "/tracking"}
               className="flex flex-col items-center p-2 text-baby-600"
@@ -337,17 +373,11 @@ export default function DashboardPage() {
               <Plus className="h-6 w-6" />
               <span className="text-xs mt-1">Log</span>
             </Link>
-            <Link href="/milestones" className="flex flex-col items-center p-2 text-baby-600">
-              <Milestone className="h-6 w-6" />
-              <span className="text-xs mt-1">Milestones</span>
-            </Link>
-            <Link href="/medical" className="flex flex-col items-center p-2 text-baby-600">
-              <Thermometer className="h-6 w-6" />
-              <span className="text-xs mt-1">Health</span>
-            </Link>
-            <Link href="/analytics" className="flex flex-col items-center p-2 text-baby-600">
-              <Calendar className="h-6 w-6" />
-              <span className="text-xs mt-1">Reports</span>
+            <Link href="/profile" className="flex flex-col items-center p-2 text-baby-600">
+              <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+              </svg>
+              <span className="text-xs mt-1">Profile</span>
             </Link>
           </div>
         </div>
