@@ -254,9 +254,9 @@ export async function PATCH(request: Request) {
       "Authorization": `Bearer ${supabaseServiceRole}`,
     };
 
-    // First, fetch the booking to get details for visit creation
+    // First, fetch the booking to get details for visit creation and notification
     const bookingResponse = await fetch(
-      `${supabaseUrl}/rest/v1/kraamzorger_bookings?id=eq.${bookingId}&select=*`,
+      `${supabaseUrl}/rest/v1/kraamzorger_bookings?id=eq.${bookingId}&select=*,kraamzorger:profiles!kraamzorger_id(full_name)`,
       { headers }
     );
 
@@ -319,6 +319,58 @@ export async function PATCH(request: Request) {
       if (!visitsResponse.ok) {
         console.error("Failed to create visits:", await visitsResponse.text());
         // Continue anyway - visits can be created manually if needed
+      }
+
+      // Create notification for parent about accepted booking
+      const kraamzorgerName = booking.kraamzorger?.full_name || "Your kraamzorger";
+      const notificationResponse = await fetch(
+        `${supabaseUrl}/rest/v1/notifications`,
+        {
+          method: "POST",
+          headers: {
+            ...headers,
+            "Prefer": "return=representation",
+          },
+          body: JSON.stringify({
+            user_id: booking.parent_id,
+            baby_id: booking.baby_id,
+            title: "Booking Accepted! 🎉",
+            message: `${kraamzorgerName} has accepted your booking request for ${new Date(booking.start_date).toLocaleDateString()} - ${new Date(booking.end_date).toLocaleDateString()}.`,
+            type: "appointment_reminder",
+            is_read: false,
+          }),
+        }
+      );
+
+      if (!notificationResponse.ok) {
+        console.error("Failed to create notification:", await notificationResponse.text());
+      }
+    }
+
+    // If rejecting, also notify the parent
+    if (status === "rejected" && booking.status === "pending") {
+      const kraamzorgerName = booking.kraamzorger?.full_name || "Your kraamzorger";
+      const notificationResponse = await fetch(
+        `${supabaseUrl}/rest/v1/notifications`,
+        {
+          method: "POST",
+          headers: {
+            ...headers,
+            "Prefer": "return=representation",
+          },
+          body: JSON.stringify({
+            user_id: booking.parent_id,
+            baby_id: booking.baby_id,
+            title: "Booking Update",
+            message: `${kraamzorgerName} has updated your booking request. ${rejectionReason ? `Reason: ${rejectionReason}` : "Please check your bookings for details."}`,
+            type: "appointment_reminder",
+            is_read: false,
+          }),
+        }
+      );
+
+      if (!notificationResponse.ok) {
+        console.error("Failed to create notification:", await notificationResponse.text());
       }
     }
 
