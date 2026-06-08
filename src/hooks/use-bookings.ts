@@ -9,7 +9,7 @@ interface Booking {
   id: string;
   kraamzorger_id: string;
   parent_id: string;
-  baby_id: string;
+  baby_id: string | null;
   start_date: string;
   end_date: string;
   total_hours_estimated: number | null;
@@ -23,7 +23,7 @@ interface Booking {
   accepted_at: string | null;
   completed_at: string | null;
   parent_name?: string;
-  baby_name?: string;
+  baby_name?: string | null;
 }
 
 interface UseBookingsReturn {
@@ -54,7 +54,7 @@ export function useBookings(userId?: string, role?: "parent" | "kraamzorger"): U
         .from("kraamzorger_bookings")
         .select(`
           *,
-          baby:babies!inner (
+          baby:babies!left (
             id,
             name,
             owner_id
@@ -253,7 +253,7 @@ export function useBookings(userId?: string, role?: "parent" | "kraamzorger"): U
 
 export async function createBooking(data: {
   kraamzorger_id: string;
-  baby_id: string;
+  baby_id?: string | null;
   start_date: string;
   end_date: string;
   total_hours_estimated?: number;
@@ -281,7 +281,7 @@ export async function createBooking(data: {
     .insert({
       kraamzorger_id: data.kraamzorger_id,
       parent_id: user.id,
-      baby_id: data.baby_id,
+      baby_id: data.baby_id ?? null,
       start_date: data.start_date,
       end_date: data.end_date,
       total_hours_estimated: data.total_hours_estimated,

@@ -24,7 +24,7 @@ export function MarketplaceSearch({ profiles, loading, onSearch }: SearchResults
     languages: [],
     minExperience: 0,
     nightCare: false,
-    verified: true,
+    verified: false,
     specializations: [],
   });
 
@@ -67,7 +67,7 @@ export function MarketplaceSearch({ profiles, loading, onSearch }: SearchResults
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-baby-400" />
               <Input
                 type="text"
-                placeholder="Search by name or city..."
+                placeholder="Search by name..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && handleSearch()}
@@ -116,6 +116,7 @@ export function MarketplaceSearch({ profiles, loading, onSearch }: SearchResults
                 onFiltersChange={handleFiltersChange}
                 onSearch={handleSearch}
                 onSearchWithFilters={(newFilters) => onSearch({ ...newFilters, searchQuery })}
+                searchQuery={searchQuery}
               />
             </div>
           </aside>

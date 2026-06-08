@@ -141,7 +141,7 @@ export interface Database {
           id: string;
           kraamzorger_id: string;
           parent_id: string;
-          baby_id: string;
+          baby_id: string | null;
           start_date: string;
           end_date: string;
           total_hours_estimated: number | null;
@@ -159,7 +159,7 @@ export interface Database {
           id?: string;
           kraamzorger_id: string;
           parent_id: string;
-          baby_id: string;
+          baby_id?: string | null;
           start_date: string;
           end_date: string;
           total_hours_estimated?: number | null;
@@ -177,7 +177,7 @@ export interface Database {
           id?: string;
           kraamzorger_id?: string;
           parent_id?: string;
-          baby_id?: string;
+          baby_id?: string | null;
           start_date?: string;
           end_date?: string;
           total_hours_estimated?: number | null;
@@ -197,7 +197,7 @@ export interface Database {
           id: string;
           booking_id: string;
           kraamzorger_id: string;
-          baby_id: string;
+          baby_id: string | null;
           visit_date: string;
           start_time: string;
           end_time: string | null;
@@ -222,7 +222,7 @@ export interface Database {
           id?: string;
           booking_id: string;
           kraamzorger_id: string;
-          baby_id: string;
+          baby_id?: string | null;
           visit_date: string;
           start_time: string;
           end_time?: string | null;
@@ -247,7 +247,7 @@ export interface Database {
           id?: string;
           booking_id?: string;
           kraamzorger_id?: string;
-          baby_id?: string;
+          baby_id?: string | null;
           visit_date?: string;
           start_time?: string;
           end_time?: string | null;

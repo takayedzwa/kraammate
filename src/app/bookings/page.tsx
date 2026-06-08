@@ -1,11 +1,12 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Calendar, Clock, Euro, Baby, ArrowLeft } from "lucide-react";
+import { Calendar, Clock, Euro, Baby, ArrowLeft, X, CheckCircle, Hourglass } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import Link from "next/link";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
@@ -38,6 +39,16 @@ export default function ParentBookingsPage() {
   const [loading, setLoading] = useState(true);
   const [selectedKraamzorger, setSelectedKraamzorger] = useState<{ id: string; name: string; hourlyRate?: number } | null>(null);
   const [babyOptions, setBabyOptions] = useState<Array<{ id: string; name: string }>>([]);
+  const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
+  const [visits, setVisits] = useState<Array<{
+    id: string;
+    visit_date: string;
+    status: string;
+    start_time: string;
+    end_time: string | null;
+    notes: string | null;
+  }>>([]);
+  const [loadingVisits, setLoadingVisits] = useState(false);
 
   const fetchBookings = async () => {
     if (!user?.id) return;
@@ -52,6 +63,91 @@ export default function ParentBookingsPage() {
       setLoading(false);
     }
   };
+
+  const fetchVisits = async (bookingId: string) => {
+    setLoadingVisits(true);
+    try {
+      const { createClientInstance } = await import("@/lib/supabase");
+      const client = createClientInstance();
+
+      const { data, error } = await client
+        .from("kraamzorger_visits")
+        .select("*")
+        .eq("booking_id", bookingId)
+        .order("visit_date", { ascending: true });
+
+      if (error) throw error;
+      setVisits(data || []);
+    } catch (error) {
+      console.error("Failed to fetch visits:", error);
+      toast({
+        title: "Failed to load visits",
+        description: error instanceof Error ? error.message : "Please try again",
+        variant: "destructive",
+      });
+    } finally {
+      setLoadingVisits(false);
+    }
+  };
+
+  const handleViewCarePlan = async (booking: Booking) => {
+    setSelectedBooking(booking);
+    await fetchVisits(booking.id);
+  };
+
+  // Realtime subscription for booking updates
+  useEffect(() => {
+    if (!user?.id) return;
+
+    const setupRealtime = async () => {
+      const { createClientInstance } = await import("@/lib/supabase");
+      const client = createClientInstance();
+
+      const channel = client
+        .channel(`bookings-${user.id}`)
+        .on(
+          "postgres_changes",
+          {
+            event: "UPDATE",
+            schema: "public",
+            table: "kraamzorger_bookings",
+            filter: `parent_id=eq.${user.id}`,
+          },
+          (payload) => {
+            const updatedBooking = payload.new as Booking;
+            setBookings((prev) => {
+              const exists = prev.find((b) => b.id === updatedBooking.id);
+              if (exists) {
+                return prev.map((b) => (b.id === updatedBooking.id ? { ...b, ...updatedBooking } : b));
+              }
+              return [updatedBooking, ...prev];
+            });
+
+            // Show toast notification for status changes
+            if (updatedBooking.status === "accepted") {
+              toast({
+                title: "Booking Accepted! 🎉",
+                description: "Your kraamzorger has accepted your booking request.",
+                variant: "success",
+              });
+            } else if (updatedBooking.status === "rejected") {
+              toast({
+                title: "Booking Updated",
+                description: "Your booking request has been updated.",
+                variant: "destructive",
+              });
+            }
+          }
+        )
+        .subscribe();
+
+      return () => {
+        client.removeChannel(channel);
+      };
+    };
+
+    setupRealtime();
+  }, [user?.id, toast]);
 
   const fetchBabies = async () => {
     if (!user?.id) return;
@@ -166,7 +262,9 @@ export default function ParentBookingsPage() {
                       <div>
                         <div className="flex items-center gap-2">
                           <Baby className="h-4 w-4 text-baby-500" />
-                          <span className="font-medium text-baby-900">{booking.baby_name || "Baby"}</span>
+                          <span className="font-medium text-baby-900">
+                            {booking.baby_name || "Baby (to be born)"}
+                          </span>
                         </div>
                         <p className="text-sm text-baby-600">
                           Kraamzorger: {booking.kraamzorger_name || "Provider"}
@@ -223,7 +321,9 @@ export default function ParentBookingsPage() {
                       <div>
                         <div className="flex items-center gap-2">
                           <Baby className="h-4 w-4 text-baby-500" />
-                          <span className="font-medium text-baby-900">{booking.baby_name || "Baby"}</span>
+                          <span className="font-medium text-baby-900">
+                            {booking.baby_name || "Baby (to be born)"}
+                          </span>
                         </div>
                         <p className="text-sm text-baby-600">
                           {booking.kraamzorger_name || "Provider"}
@@ -250,7 +350,11 @@ export default function ParentBookingsPage() {
                     )}
 
                     <div className="pt-2 border-t">
-                      <Button variant="outline" className="w-full">
+                      <Button
+                        variant="outline"
+                        className="w-full"
+                        onClick={() => handleViewCarePlan(booking)}
+                      >
                         View Care Plan
                       </Button>
                     </div>
@@ -275,7 +379,9 @@ export default function ParentBookingsPage() {
                       <div>
                         <div className="flex items-center gap-2">
                           <Baby className="h-4 w-4 text-baby-500" />
-                          <span className="font-medium text-baby-900">{booking.baby_name || "Baby"}</span>
+                          <span className="font-medium text-baby-900">
+                            {booking.baby_name || "Baby (to be born)"}
+                          </span>
                         </div>
                         <p className="text-sm text-baby-600">
                           {booking.kraamzorger_name || "Provider"}
@@ -316,6 +422,136 @@ export default function ParentBookingsPage() {
           </TabsContent>
         </Tabs>
       </main>
+
+      {/* Care Plan Dialog */}
+      {selectedBooking && (
+        <Dialog open={!!selectedBooking} onOpenChange={() => setSelectedBooking(null)}>
+          <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Calendar className="h-5 w-5" />
+                Care Plan
+              </DialogTitle>
+              <DialogDescription>
+                Booking details and scheduled visits
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-6 mt-4">
+              {/* Booking Details */}
+              <div className="space-y-3">
+                <h3 className="font-semibold text-baby-900">Booking Details</h3>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="p-3 bg-baby-50 rounded-lg">
+                    <p className="text-xs text-baby-500">Kraamzorger</p>
+                    <p className="font-medium text-baby-900">{selectedBooking.kraamzorger_name || "Provider"}</p>
+                  </div>
+                  <div className="p-3 bg-baby-50 rounded-lg">
+                    <p className="text-xs text-baby-500">Baby</p>
+                    <p className="font-medium text-baby-900">{selectedBooking.baby_name || "To be born"}</p>
+                  </div>
+                  <div className="p-3 bg-baby-50 rounded-lg">
+                    <p className="text-xs text-baby-500">Start Date</p>
+                    <p className="font-medium text-baby-900">{new Date(selectedBooking.start_date).toLocaleDateString()}</p>
+                  </div>
+                  <div className="p-3 bg-baby-50 rounded-lg">
+                    <p className="text-xs text-baby-500">End Date</p>
+                    <p className="font-medium text-baby-900">{new Date(selectedBooking.end_date).toLocaleDateString()}</p>
+                  </div>
+                  <div className="p-3 bg-baby-50 rounded-lg">
+                    <p className="text-xs text-baby-500">Hourly Rate</p>
+                    <p className="font-medium text-baby-900">€{selectedBooking.hourly_rate}/hour</p>
+                  </div>
+                  <div className="p-3 bg-baby-50 rounded-lg">
+                    <p className="text-xs text-baby-500">Status</p>
+                    <Badge variant={selectedBooking.status === "accepted" ? "success" : "default"}>
+                      {selectedBooking.status}
+                    </Badge>
+                  </div>
+                </div>
+                {selectedBooking.parent_notes && (
+                  <div className="p-3 bg-baby-50 rounded-lg">
+                    <p className="text-xs text-baby-500 mb-1">Your notes:</p>
+                    <p className="text-sm text-baby-700">{selectedBooking.parent_notes}</p>
+                  </div>
+                )}
+              </div>
+
+              {/* Scheduled Visits */}
+              <div className="space-y-3">
+                <h3 className="font-semibold text-baby-900 flex items-center gap-2">
+                  <Calendar className="h-4 w-4" />
+                  Scheduled Visits
+                </h3>
+                {loadingVisits ? (
+                  <div className="text-center py-8 text-baby-500">
+                    <div className="h-8 w-8 border-2 border-baby-200 border-t-baby-500 rounded-full animate-spin mx-auto mb-2" />
+                    <p className="text-sm">Loading visits...</p>
+                  </div>
+                ) : visits.length === 0 ? (
+                  <div className="p-4 bg-baby-50 rounded-lg text-center text-sm text-baby-600">
+                    No visits scheduled yet. The kraamzorger will create visits soon.
+                  </div>
+                ) : (
+                  <div className="space-y-2 max-h-64 overflow-y-auto">
+                    {visits.map((visit) => (
+                      <div
+                        key={visit.id}
+                        className="flex items-center justify-between p-3 bg-baby-50 rounded-lg"
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className={`h-8 w-8 rounded-full flex items-center justify-center ${
+                            visit.status === "completed" ? "bg-green-100" :
+                            visit.status === "scheduled" ? "bg-blue-100" :
+                            visit.status === "in_progress" ? "bg-amber-100" :
+                            "bg-gray-100"
+                          }`}>
+                            {visit.status === "completed" ? (
+                              <CheckCircle className="h-4 w-4 text-green-600" />
+                            ) : visit.status === "in_progress" ? (
+                              <Hourglass className="h-4 w-4 text-amber-600" />
+                            ) : (
+                              <Clock className="h-4 w-4 text-blue-600" />
+                            )}
+                          </div>
+                          <div>
+                            <p className="font-medium text-baby-900">
+                              {new Date(visit.visit_date).toLocaleDateString('nl-NL', {
+                                weekday: 'short',
+                                day: 'numeric',
+                                month: 'short'
+                              })}
+                            </p>
+                            {visit.start_time && (
+                              <p className="text-xs text-baby-500">
+                                Scheduled: {new Date(visit.start_time).toLocaleTimeString('nl-NL', {
+                                  hour: '2-digit',
+                                  minute: '2-digit'
+                                })}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                        <Badge variant={
+                          visit.status === "completed" ? "success" :
+                          visit.status === "in_progress" ? "warning" :
+                          "secondary"
+                        }>
+                          {visit.status}
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+            <div className="flex justify-end mt-4">
+              <Button variant="outline" onClick={() => setSelectedBooking(null)}>
+                Close
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
 
       {/* Booking Request Modal */}
       {selectedKraamzorger && (
