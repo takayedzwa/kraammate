@@ -1,13 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { Calendar, Clock, Euro, FileText, Baby } from "lucide-react";
+import { Calendar, Clock, Euro, FileText, Baby, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/use-auth";
+import { Badge } from "@/components/ui/badge";
 
 interface BookingRequestFormProps {
   kraamzorgerId: string;
@@ -25,9 +27,10 @@ export function BookingRequestForm({
   onSubmitSuccess,
 }: BookingRequestFormProps) {
   const { toast } = useToast();
+  const { user } = useAuth();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formData, setFormData] = useState({
-    babyId: babyOptions?.[0]?.id || "",
+    babyIds: [] as string[],
     startDate: "",
     endDate: "",
     parentNotes: "",
@@ -38,9 +41,7 @@ export function BookingRequestForm({
     setIsSubmitting(true);
 
     try {
-      const userResponse = await fetch("/api/auth/session");
-      const userData = await userResponse.json();
-      const userId = userData.user?.id;
+      const userId = user?.id;
 
       if (!userId) {
         toast({
@@ -51,13 +52,16 @@ export function BookingRequestForm({
         return;
       }
 
+      // Baby selection is optional - parents can book before baby is born
+      // If no baby is selected, we'll pass null/empty to the API
+
       const response = await fetch("/api/kraamzorger/bookings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           userId,
           kraamzorgerId,
-          babyId: formData.babyId,
+          babyIds: formData.babyIds.length > 0 ? formData.babyIds : null,
           startDate: formData.startDate,
           endDate: formData.endDate,
           hourlyRate: hourlyRate || 35,
@@ -65,7 +69,16 @@ export function BookingRequestForm({
         }),
       });
 
-      const result = await response.json();
+      const contentType = response.headers.get("content-type");
+      let result;
+
+      if (contentType && contentType.includes("application/json")) {
+        result = await response.json();
+      } else {
+        const text = await response.text();
+        console.error("API returned non-JSON response:", text.substring(0, 500));
+        throw new Error("Server returned an invalid response. Please check that the database tables exist.");
+      }
 
       if (!response.ok) {
         throw new Error(result.error || "Failed to create booking");
@@ -78,7 +91,7 @@ export function BookingRequestForm({
       });
 
       setFormData({
-        babyId: babyOptions?.[0]?.id || "",
+        babyIds: [],
         startDate: "",
         endDate: "",
         parentNotes: "",
@@ -96,6 +109,17 @@ export function BookingRequestForm({
     }
   };
 
+  const toggleBaby = (babyId: string) => {
+    setFormData((prev) => ({
+      ...prev,
+      babyIds: prev.babyIds.includes(babyId)
+        ? prev.babyIds.filter((id) => id !== babyId)
+        : [...prev.babyIds, babyId],
+    }));
+  };
+
+  const selectedBabies = babyOptions?.filter((b) => formData.babyIds.includes(b.id)) || [];
+
   // Calculate estimated cost
   const calculateEstimate = () => {
     if (!formData.startDate || !formData.endDate) return null;
@@ -103,7 +127,7 @@ export function BookingRequestForm({
     const start = new Date(formData.startDate);
     const end = new Date(formData.endDate);
     const days = Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1;
-    const hours = days * 8; // Assuming 8 hours per day
+    const hours = days * 8 * (formData.babyIds.length || 1); // More babies = more hours
     const cost = hours * (hourlyRate || 35);
 
     return { days, hours, cost };
@@ -120,31 +144,80 @@ export function BookingRequestForm({
         </CardDescription>
       </CardHeader>
       <CardContent>
+        {!babyOptions || babyOptions.length === 0 ? (
+          <div className="p-4 bg-baby-50 border border-baby-200 rounded-lg mb-4">
+            <p className="text-sm text-baby-800 font-medium">Booking for an unborn baby?</p>
+            <p className="text-xs text-baby-600 mt-1">
+              That's perfectly fine! You can add the baby details after birth.
+              For now, just select your expected care dates below.
+            </p>
+          </div>
+        ) : null}
         <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Baby Selection */}
-          {babyOptions && babyOptions.length > 0 && (
-            <div className="space-y-2">
-              <Label htmlFor="baby">
-                <div className="flex items-center gap-2">
-                  <Baby className="h-4 w-4" />
-                  Select Baby
+          {/* Baby Selection - Multi-select with checkboxes */}
+          <div className="space-y-2">
+            <Label>
+              <div className="flex items-center gap-2">
+                <Baby className="h-4 w-4" />
+                Baby (optional)
+              </div>
+            </Label>
+            {babyOptions && babyOptions.length > 0 ? (
+              <>
+                <div className="border border-baby-200 rounded-md p-2 max-h-48 overflow-y-auto">
+                  <div className="space-y-1">
+                    {babyOptions.map((baby) => (
+                      <div
+                        key={baby.id}
+                        className={`flex items-center gap-3 p-2 rounded-md cursor-pointer transition-colors ${
+                          formData.babyIds.includes(baby.id)
+                            ? "bg-baby-100 text-baby-900"
+                            : "hover:bg-baby-50"
+                        }`}
+                        onClick={() => toggleBaby(baby.id)}
+                      >
+                        <div
+                          className={`h-4 w-4 rounded border flex items-center justify-center ${
+                            formData.babyIds.includes(baby.id)
+                              ? "bg-baby-500 border-baby-500"
+                              : "border-baby-300"
+                          }`}
+                        >
+                          {formData.babyIds.includes(baby.id) && (
+                            <Check className="h-3 w-3 text-white" />
+                          )}
+                        </div>
+                        <span className="text-sm">{baby.name}</span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              </Label>
-              <select
-                id="baby"
-                className="flex h-10 w-full rounded-md border border-baby-200 bg-white px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-baby-500"
-                value={formData.babyId}
-                onChange={(e) => setFormData({ ...formData, babyId: e.target.value })}
-                required
-              >
-                {babyOptions.map((baby) => (
-                  <option key={baby.id} value={baby.id}>
-                    {baby.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
+                {selectedBabies.length > 0 && (
+                  <div className="flex flex-wrap gap-1 pt-2">
+                    {selectedBabies.map((baby) => (
+                      <Badge key={baby.id} variant="default" className="gap-1">
+                        {baby.name}
+                        <button
+                          type="button"
+                          onClick={() => toggleBaby(baby.id)}
+                          className="ml-1 hover:text-white"
+                        >
+                          <Check className="h-3 w-3 rotate-45" />
+                        </button>
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="border border-baby-200 rounded-md p-3">
+                <div className="flex items-center gap-2 text-baby-600">
+                  <Baby className="h-4 w-4" />
+                  <span className="text-sm">Booking for unborn baby - details can be added later</span>
+                </div>
+              </div>
+            )}
+          </div>
 
           {/* Date Range */}
           <div className="grid grid-cols-2 gap-4">
@@ -200,6 +273,11 @@ export function BookingRequestForm({
               </div>
               <p className="text-xs text-baby-500 pt-1">
                 Based on {hourlyRate || 35}/hour. Final cost depends on actual hours worked.
+                {formData.babyIds.length > 1 && (
+                  <span className="block mt-1">
+                    Multiplied by {formData.babyIds.length} babies.
+                  </span>
+                )}
               </p>
             </div>
           )}
@@ -221,8 +299,16 @@ export function BookingRequestForm({
             />
           </div>
 
-          <Button type="submit" className="w-full" disabled={isSubmitting}>
-            {isSubmitting ? "Sending request..." : "Send Booking Request"}
+          <Button
+            type="submit"
+            className="w-full"
+            disabled={isSubmitting}
+          >
+            {isSubmitting
+              ? "Sending request..."
+              : formData.babyIds.length === 0
+              ? "Send Booking Request (Baby to be born)"
+              : `Send Booking Request${formData.babyIds.length > 1 ? ` (${formData.babyIds.length} Babies)` : ""}`}
           </Button>
         </form>
       </CardContent>

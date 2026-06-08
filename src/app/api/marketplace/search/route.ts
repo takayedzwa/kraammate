@@ -44,11 +44,10 @@ export async function GET(request: NextRequest) {
     // Build filter query
     const filters: string[] = [];
 
-    // Verification status filter
+    // Verification status filter - only filter if explicitly requested
+    // For now, show all kraamzorgers (pending and verified) to allow testing
+    // In production, you might want to only show verified ones
     if (verified) {
-      filters.push(`verification_status=eq.verified`);
-    } else {
-      // Only show verified kraamzorgers in public search
       filters.push(`verification_status=eq.verified`);
     }
 
@@ -122,13 +121,12 @@ export async function GET(request: NextRequest) {
       avatar_url: profile.profiles?.avatar_url,
     }));
 
-    // Filter by search query (name or city)
+    // Filter by search query (name only - city field not available in profiles table)
     if (searchQuery) {
       const query = searchQuery.toLowerCase();
       results = results.filter((profile: any) => {
         const name = profile.full_name?.toLowerCase() || "";
-        const city = profile.city?.toLowerCase() || "";
-        return name.includes(query) || city.includes(query);
+        return name.includes(query);
       });
     }
 

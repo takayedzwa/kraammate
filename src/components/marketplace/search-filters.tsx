@@ -28,6 +28,7 @@ interface SearchFiltersProps {
   onFiltersChange: (filters: SearchFilters) => void;
   onSearch: () => void;
   onSearchWithFilters?: (filters: SearchFilters) => void;
+  searchQuery?: string;
 }
 
 const languageOptions = [
@@ -47,7 +48,7 @@ const specializationOptions = [
   { value: "postpartum", label: "Postpartum Care" },
 ];
 
-export function SearchFiltersPanel({ filters, onFiltersChange, onSearch, onSearchWithFilters }: SearchFiltersProps) {
+export function SearchFiltersPanel({ filters, onFiltersChange, onSearch, onSearchWithFilters, searchQuery }: SearchFiltersProps) {
   const [localFilters, setLocalFilters] = useState<SearchFilters>(filters);
   const [showFilters, setShowFilters] = useState(false);
 
@@ -89,9 +90,9 @@ export function SearchFiltersPanel({ filters, onFiltersChange, onSearch, onSearc
 
   const applyFilters = () => {
     onFiltersChange(localFilters);
-    // Pass filters directly to ensure fresh data is used
+    // Pass filters directly to ensure fresh data is used, including searchQuery from parent
     if (onSearchWithFilters) {
-      onSearchWithFilters(localFilters);
+      onSearchWithFilters({ ...localFilters, searchQuery });
     } else {
       onSearch();
     }

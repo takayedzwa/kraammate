@@ -61,7 +61,8 @@ export async function GET(request: NextRequest, context: RouteContext) {
     );
 
     const reviewsData = await reviewsResponse.json().catch(() => []);
-    const reviews = reviewsData.map((r: any) => ({
+    const reviewsArray = Array.isArray(reviewsData) ? reviewsData : [];
+    const reviews = reviewsArray.map((r: any) => ({
       id: r.id,
       rating: r.rating,
       review_text: r.review_text,
@@ -70,8 +71,8 @@ export async function GET(request: NextRequest, context: RouteContext) {
     }));
 
     // Calculate average rating
-    const averageRating = reviews.length > 0
-      ? reviews.reduce((sum: number, r: any) => sum + r.rating, 0) / reviews.length
+    const averageRating = reviewsArray.length > 0
+      ? reviewsArray.reduce((sum: number, r: any) => sum + r.rating, 0) / reviewsArray.length
       : undefined;
 
     // Fetch availability for display
@@ -87,8 +88,8 @@ export async function GET(request: NextRequest, context: RouteContext) {
       full_name: profile.profiles?.full_name,
       avatar_url: profile.profiles?.avatar_url,
       average_rating: averageRating,
-      review_count: reviews.length,
-      reviews: reviews.slice(0, 5), // Show latest 5 reviews
+      review_count: reviewsArray.length,
+      reviews: reviewsArray.slice(0, 5), // Show latest 5 reviews
       availability: availabilityData,
     };
 

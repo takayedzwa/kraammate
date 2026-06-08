@@ -166,7 +166,9 @@ export default function ParentBookingsPage() {
                       <div>
                         <div className="flex items-center gap-2">
                           <Baby className="h-4 w-4 text-baby-500" />
-                          <span className="font-medium text-baby-900">{booking.baby_name || "Baby"}</span>
+                          <span className="font-medium text-baby-900">
+                            {booking.baby_name || "Baby (to be born)"}
+                          </span>
                         </div>
                         <p className="text-sm text-baby-600">
                           Kraamzorger: {booking.kraamzorger_name || "Provider"}
@@ -223,7 +225,9 @@ export default function ParentBookingsPage() {
                       <div>
                         <div className="flex items-center gap-2">
                           <Baby className="h-4 w-4 text-baby-500" />
-                          <span className="font-medium text-baby-900">{booking.baby_name || "Baby"}</span>
+                          <span className="font-medium text-baby-900">
+                            {booking.baby_name || "Baby (to be born)"}
+                          </span>
                         </div>
                         <p className="text-sm text-baby-600">
                           {booking.kraamzorger_name || "Provider"}
@@ -275,7 +279,9 @@ export default function ParentBookingsPage() {
                       <div>
                         <div className="flex items-center gap-2">
                           <Baby className="h-4 w-4 text-baby-500" />
-                          <span className="font-medium text-baby-900">{booking.baby_name || "Baby"}</span>
+                          <span className="font-medium text-baby-900">
+                            {booking.baby_name || "Baby (to be born)"}
+                          </span>
                         </div>
                         <p className="text-sm text-baby-600">
                           {booking.kraamzorger_name || "Provider"}
